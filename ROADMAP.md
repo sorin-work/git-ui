@@ -86,11 +86,113 @@ still open), and the README, the docs and the CHANGELOG (under an
 | 35  | Notebooks and CSV files                     | Maybe   | files       | M    | -          |
 | 36  | Several users and per-repository access     | Maybe   | auth        | L    | 9          |
 | 37  | Login through a reverse proxy               | Maybe   | auth        | S    | 5          |
+| 38  | Cloning and pushing over HTTP               | Next    | write       | M    | 1, 4       |
+| 39  | New repositories from the web               | Next    | write       | S    | 38         |
+| 40  | Branches and tags from the web              | Next    | write       | M    | 39         |
+| 41  | Editing files in the browser                | Later   | write       | M    | 40         |
+| 42  | Merging branches from the web               | Maybe   | write       | M    | 40         |
+| 43  | A read-only login next to the writing one   | Maybe   | auth        | S    | 38         |
 
 ## Next
 
-Everything that was here has shipped (see the end of this file). The next
-picks come from Later.
+Items 38 to 40 make git-ui write to repositories, so it can stand in for a
+small git server: clone and push over HTTP, create a repository to push to,
+and manage branches and tags from the browser. Writing is off unless
+`WRITE_ACCESS=true`, which needs a login. Everything from item 1 still
+applies, because the repositories are no more trusted for being written
+to: no hooks, no programs from config, no checkout into the empty work tree.
+Items 41 to 43 build on them later, or maybe.
+
+### 38. Cloning and pushing over HTTP
+
+git-ui only shows repositories. Pushing needs ssh access to the machine,
+and there is nothing to clone from either (item 24).
+
+- git's smart HTTP protocol at `/<name>.git` (`info/refs`,
+  `git-upload-pack`, `git-receive-pack`), by running `upload-pack` and
+  `receive-pack --stateless-rpc` directly rather than `git http-backend`, a
+  CGI whose environment and headers we would translate both ways. Protocol
+  v2 through the `Git-Protocol` header, and gzipped request bodies (git
+  compresses large fetch requests) are unpacked.
+- Fetching (clone, pull) only reads, so it works whenever the app does,
+  behind the same login. Everything it can return is already on the pages.
+- `WRITE_ACCESS=true` allows pushing, and the writing items after this one.
+  The server refuses to start with it but without `AUTH_USERNAME` and
+  `AUTH_PASSWORD`: an anonymous push is never what anyone wants. Without it
+  `receive-pack` answers 403 and git prints that.
+- Pinned for `receive-pack`, on top of item 1: hooks stay off
+  (`core.hooksPath=/dev/null` already covers `pre-receive`, `update`,
+  `post-receive` and `proc-receive`), `receive.fsckObjects=true`,
+  `receive.denyCurrentBranch=refuse` and `receive.denyDeleteCurrent=refuse`
+  (`updateInstead` would check files out into the empty work tree every git
+  call shares), and `receive.maxInputSize` from `PUSH_MAX_MB`. A repository's
+  settings that only refuse more (`receive.denyNonFastForwards`,
+  `receive.denyDeletes`, `receive.hideRefs`) are kept.
+- Transfers stream for as long as they take, so they get their own limit
+  like downloads (`TRANSFER_MAX_CONCURRENT`, `TRANSFER_TIMEOUT_MS`) and stop
+  with the client.
+- The repository page shows the HTTP clone URL, built in the browser from
+  the page's own address, never from the request's `Host`.
+- nginx proxies the three paths with request buffering off and no body
+  limit of its own; the Vite dev server proxies them too.
+- Tricky: a browser that has the basic auth credentials sends them with any
+  request, so a page elsewhere could POST a pack to `git-receive-pack` as
+  `text/plain`. Only the exact `application/x-git-*-request` types are
+  accepted, which a browser cannot send to another site without a CORS
+  preflight, and that fails.
+- Tricky: the server needs write access to `REPOS_DIR`, and new objects
+  belong to its user. Item 30's read-only mount only works with writing off.
+- Tricky: `receive.autogc` runs `git gc --auto` after a push, detached. Keep
+  git's default: it is what keeps loose objects under item 2's walk limit.
+- Tests: real `git clone`, `fetch` and `push` against the app listening on
+  a free port: push with and without `WRITE_ACCESS`, a wrong password, a
+  hook that must not run, a checked-out branch, `denyNonFastForwards`, a
+  large (gzipped) fetch and a `text/plain` POST.
+- Depends on items 1 and 4.
+
+### 39. New repositories from the web
+
+To push a new project the repository has to exist, which still means a
+shell on the server.
+
+- `POST /api/repos` with a `name` and an optional `description` creates a
+  bare repository `REPOS_DIR/<name>.git` with `git init --bare
+--template=` (no sample hooks from the host) and writes the description.
+- A "New repository" form on the home page when writing is on, which then
+  shows the clone URL and how to push an existing project.
+- `GET /api/settings` tells the web app whether writing is on.
+- Every request that changes something from the browser must be JSON
+  (`Content-Type: application/json`) and, when the browser says where it
+  comes from, same-origin (`Sec-Fetch-Site`, else `Origin`); anything else
+  is 403. A cross-site form carries the basic auth credentials too, and
+  JSON needs a preflight. This guard covers every later write from the web.
+- Tricky: two requests for the same name at once. Create the folder without
+  `recursive` first, so exactly one wins and the other gets 409, then init
+  inside it; a failed init removes the folder again. `<name>` and
+  `<name>.git` both count as taken.
+- Tests: route tests for creating, a name clash, bad names, writing off,
+  cross-site and non-JSON requests, and a push into the new repository.
+- Depends on item 38.
+
+### 40. Branches and tags from the web
+
+- Create a branch from any branch, tag or commit, delete a branch, create a
+  lightweight or annotated tag, delete a tag: `POST` and `DELETE` on
+  `/api/repos/:repo/branches` and `/tags`, with buttons on those pages and a
+  confirmation before deleting.
+- Every change is one `update-ref` with the old value: the zero sha when
+  creating, the sha the page showed when deleting. Someone else's push in
+  between is a 409, never a lost commit. `-m "git-ui: ..."` for the reflog.
+- New names pass `git check-ref-format` and the stricter `isSafeRef`. A name
+  that clashes with an existing one (`a` against `a/b`) is a 409.
+- Never delete the default branch or a branch checked out in a worktree
+  (`%(worktreepath)`), the same rule as pushes.
+- Annotated tags need a tagger: `WRITE_NAME` and `WRITE_EMAIL`, defaulting
+  to `AUTH_USERNAME` and `<user>@localhost`.
+- Every write is logged at info with repository, ref, old and new sha.
+- Tests: route tests for each operation, a stale sha, name clashes, the
+  protected branches, and a component test for the form.
+- Depends on item 39 (its guard for writes from the browser).
 
 ## Later
 
@@ -501,6 +603,24 @@ the ref selector.
 - Tricky: `useAsync` ignores late responses; tests must wait for the right
   request, not just a tick.
 
+### 41. Editing files in the browser
+
+Fixing a typo in a README should not need a clone.
+
+- Edit, create or delete one file on a branch and commit it with a message.
+  Plumbing only, no checkout, so bare repositories work: `hash-object -w
+--stdin`, a temporary index (`GIT_INDEX_FILE` in a folder of our own) from
+  `read-tree`, `update-index --cacheinfo`, `write-tree`, `commit-tree` and
+  `update-ref` with the tip the page was showing.
+- Author and committer from `WRITE_NAME` and `WRITE_EMAIL` (item 40).
+- Tricky: keep the file's mode (the executable bit) and its line endings;
+  binary files and files too large to display are not editable.
+- Tricky: committing to the checked-out branch of a clone leaves its work
+  tree behind, the same reason pushes refuse it. Refuse it here too.
+- Tests: route tests for edit, create, delete, a stale tip (409) and a
+  bare repository; a component test for the editor.
+- Depends on item 40.
+
 ## Maybe
 
 ### 32. Commit graph
@@ -578,6 +698,26 @@ Authelia) that passes the user in a header.
   except through the proxy. Combine with `TRUST_PROXY` from item 5 and accept
   the header only from the proxy's address.
 - Depends on item 5.
+
+### 42. Merging branches from the web
+
+- Fast-forward a branch, or make a merge commit with `git merge-tree
+--write-tree` (git 2.38) and `commit-tree`, which need no work tree.
+  Conflicts are listed, not resolved.
+- Older git cannot merge without a work tree; the button is hidden there.
+- Why maybe: this is most of a pull request feature, and that is what a
+  forge is for.
+- Depends on item 40.
+
+### 43. A read-only login next to the writing one
+
+With `WRITE_ACCESS` the one login may do everything. Some setups want
+people who can browse and clone but not push.
+
+- `READ_USERNAME` and `READ_PASSWORD`: a second login that gets 403 on every
+  write, and no write buttons.
+- Why maybe: it is the smallest step towards item 36, which may replace it.
+- Depends on item 38.
 
 ## Shipped
 
