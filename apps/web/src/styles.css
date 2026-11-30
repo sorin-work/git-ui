@@ -1375,6 +1375,49 @@ mark {
   text-decoration: none;
 }
 
+/* Clone URL */
+
+.clone-menu {
+  position: relative;
+  margin-left: auto;
+}
+
+.clone-menu + .download-menu {
+  margin-left: 0;
+}
+
+.clone-menu summary {
+  list-style: none;
+}
+
+.clone-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.clone-menu__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(420px, 90vw);
+  padding: 10px;
+  box-shadow: var(--popover-shadow);
+}
+
+.clone-menu__row {
+  display: flex;
+  gap: 6px;
+}
+
+.clone-menu__row .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+}
+
 /* File finder */
 
 kbd {
@@ -1609,7 +1652,8 @@ kbd {
     width: 100%;
   }
 
-  .toolbar .download-menu {
+  .toolbar .download-menu,
+  .toolbar .clone-menu {
     margin-left: 0;
   }
 

@@ -28,6 +28,16 @@ const envSchema = z.object({
   /** Archive downloads running at once, and how long one may take. */
   ARCHIVE_MAX_CONCURRENT: z.coerce.number().int().min(1).default(2),
   ARCHIVE_TIMEOUT_MS: z.coerce.number().int().min(1).default(600_000),
+  /** Allow pushes (and later other writes). Needs AUTH_USERNAME/AUTH_PASSWORD. */
+  WRITE_ACCESS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** The largest push git accepts, in megabytes (receive.maxInputSize). */
+  PUSH_MAX_MB: z.coerce.number().int().min(1).default(1024),
+  /** Clones, fetches and pushes running at once, and how long one may take. */
+  TRANSFER_MAX_CONCURRENT: z.coerce.number().int().min(1).default(4),
+  TRANSFER_TIMEOUT_MS: z.coerce.number().int().min(1).default(600_000),
   /**
    * Whose X-Forwarded-For to believe: empty (nobody), "true" (anyone), a
    * number of proxy hops, or a comma-separated list of proxy addresses.
@@ -50,6 +60,9 @@ export interface Config {
   git: { maxProcesses: number; queueTimeoutMs: number };
   cacheMaxMb: number;
   archives: { maxConcurrent: number; timeoutMs: number };
+  /** Whether pushes (and other writes) are allowed. Only ever true with `auth`. */
+  writeAccess: boolean;
+  transfers: { maxConcurrent: number; timeoutMs: number; pushMaxBytes: number };
   auth: { username: string; password: string } | null;
   trustProxy: TrustProxy;
 }
@@ -79,6 +92,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (Boolean(e.AUTH_USERNAME) !== Boolean(e.AUTH_PASSWORD)) {
     throw new Error('Invalid environment: set both AUTH_USERNAME and AUTH_PASSWORD, or neither');
   }
+  if (e.WRITE_ACCESS && !e.AUTH_USERNAME) {
+    throw new Error(
+      'Invalid environment: WRITE_ACCESS needs a login, set AUTH_USERNAME and AUTH_PASSWORD',
+    );
+  }
   return {
     env: e.NODE_ENV,
     host: e.HOST,
@@ -90,6 +108,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     git: { maxProcesses: e.GIT_MAX_PROCESSES, queueTimeoutMs: e.GIT_QUEUE_TIMEOUT_MS },
     cacheMaxMb: e.CACHE_MAX_MB,
     archives: { maxConcurrent: e.ARCHIVE_MAX_CONCURRENT, timeoutMs: e.ARCHIVE_TIMEOUT_MS },
+    writeAccess: e.WRITE_ACCESS,
+    transfers: {
+      maxConcurrent: e.TRANSFER_MAX_CONCURRENT,
+      timeoutMs: e.TRANSFER_TIMEOUT_MS,
+      pushMaxBytes: e.PUSH_MAX_MB * 1024 * 1024,
+    },
     auth:
       e.AUTH_USERNAME && e.AUTH_PASSWORD
         ? { username: e.AUTH_USERNAME, password: e.AUTH_PASSWORD }

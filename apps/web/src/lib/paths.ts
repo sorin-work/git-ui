@@ -35,6 +35,15 @@ export function commitUrl(repo: string, sha: string): string {
   return repoUrl(repo, 'commit', sha);
 }
 
+/**
+ * Where git clones a repository from over HTTP: `<origin>/<name>.git`. The
+ * origin is the page's own (`location.origin`), never something the server
+ * derived from the request's Host header.
+ */
+export function cloneUrl(origin: string, repo: string): string {
+  return `${origin.replace(/\/+$/, '')}/${seg(repo)}.git`;
+}
+
 /** Route params for `:path(.*)*` come back as an array of segments. */
 export function joinPathParam(param: string | string[] | undefined): string {
   if (param === undefined) return '';
