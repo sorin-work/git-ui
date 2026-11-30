@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { RouterLink } from 'vue-router';
-import { listRepos } from '../api';
+import { RouterLink, useRouter } from 'vue-router';
+import { listRepos, type RepoSummary } from '../api';
+import NewRepoForm from '../components/NewRepoForm.vue';
 import { useAsync } from '../composables/useAsync';
+import { useSettings } from '../composables/useSettings';
 import { plural } from '../lib/text';
 import { relativeTime } from '../lib/time';
 
 const { data: repos, error, loading } = useAsync(listRepos);
 const filter = ref('');
+const settings = useSettings();
+const creating = ref(false);
+const router = useRouter();
+
+function created(repo: RepoSummary) {
+  creating.value = false;
+  void router.push({ name: 'repo', params: { repo: repo.name } });
+}
 
 const visible = computed(() => {
   const needle = filter.value.trim().toLowerCase();
@@ -27,14 +37,26 @@ const visible = computed(() => {
         <h1>Repositories</h1>
         <p v-if="repos" class="muted">{{ plural(repos.length, 'repository', 'repositories') }}</p>
       </div>
-      <input
-        v-model="filter"
-        class="input search-input"
-        type="search"
-        placeholder="Filter repositories…"
-        aria-label="Filter repositories"
-      />
+      <div class="page-header__actions">
+        <input
+          v-model="filter"
+          class="input search-input"
+          type="search"
+          placeholder="Filter repositories…"
+          aria-label="Filter repositories"
+        />
+        <button
+          v-if="settings.writeAccess && !creating"
+          class="button button--primary"
+          type="button"
+          @click="creating = true"
+        >
+          New repository
+        </button>
+      </div>
     </header>
+
+    <NewRepoForm v-if="creating" @created="created" @cancel="creating = false" />
 
     <p v-if="loading && !repos" class="muted">Loading…</p>
     <div v-if="error" class="alert alert--error">{{ error.message }}</div>
@@ -42,7 +64,8 @@ const visible = computed(() => {
     <div v-if="repos && repos.length === 0" class="panel empty">
       <h2>No repositories yet</h2>
       <p class="muted">
-        Put git repositories (bare or regular clones) in the folder set by <code>REPOS_DIR</code>.
+        Put git repositories (bare or regular clones) in the folder set by <code>REPOS_DIR</code
+        ><template v-if="settings.writeAccess">, or create one here and push to it</template>.
       </p>
     </div>
 

@@ -87,7 +87,7 @@ still open), and the README, the docs and the CHANGELOG (under an
 | 36  | Several users and per-repository access     | Maybe   | auth        | L    | 9          |
 | 37  | Login through a reverse proxy               | Maybe   | auth        | S    | 5          |
 | 38  | Cloning and pushing over HTTP               | Shipped | write       | M    | 1, 4       |
-| 39  | New repositories from the web               | Next    | write       | S    | 38         |
+| 39  | New repositories from the web               | Shipped | write       | S    | 38         |
 | 40  | Branches and tags from the web              | Next    | write       | M    | 39         |
 | 41  | Editing files in the browser                | Later   | write       | M    | 40         |
 | 42  | Merging branches from the web               | Maybe   | write       | M    | 40         |
@@ -96,36 +96,12 @@ still open), and the README, the docs and the CHANGELOG (under an
 ## Next
 
 Items 38 to 40 make git-ui write to repositories, so it can stand in for a
-small git server: clone and push over HTTP (shipped), create a repository to
-push to, and manage branches and tags from the browser. Writing is off unless
+small git server: clone and push over HTTP and create a repository to push
+to (both shipped), and manage branches and tags from the browser. Writing is off unless
 `WRITE_ACCESS=true`, which needs a login. Everything from item 1 still
 applies, because the repositories are no more trusted for being written
 to: no hooks, no programs from config, no checkout into the empty work tree.
 Items 41 to 43 build on them later, or maybe.
-
-### 39. New repositories from the web
-
-To push a new project the repository has to exist, which still means a
-shell on the server.
-
-- `POST /api/repos` with a `name` and an optional `description` creates a
-  bare repository `REPOS_DIR/<name>.git` with `git init --bare
---template=` (no sample hooks from the host) and writes the description.
-- A "New repository" form on the home page when writing is on, which then
-  shows the clone URL and how to push an existing project.
-- `GET /api/settings` tells the web app whether writing is on.
-- Every request that changes something from the browser must be JSON
-  (`Content-Type: application/json`) and, when the browser says where it
-  comes from, same-origin (`Sec-Fetch-Site`, else `Origin`); anything else
-  is 403. A cross-site form carries the basic auth credentials too, and
-  JSON needs a preflight. This guard covers every later write from the web.
-- Tricky: two requests for the same name at once. Create the folder without
-  `recursive` first, so exactly one wins and the other gets 409, then init
-  inside it; a failed init removes the folder again. `<name>` and
-  `<name>.git` both count as taken.
-- Tests: route tests for creating, a name clash, bad names, writing off,
-  cross-site and non-JSON requests, and a push into the new repository.
-- Depends on item 38.
 
 ### 40. Branches and tags from the web
 
@@ -860,3 +836,22 @@ each pin was checked to fail its test when removed. Still open: the push is
 logged without the refs it changed (that needs parsing the request's
 commands), and `receive.fsck.skipList` in a repository's config can name any
 file on the host, like `include.path`.
+
+### 39. New repositories from the web
+
+`POST /api/repos` with `name`, an optional `description` and an optional
+`defaultBranch` (`main`) creates `REPOS_DIR/<name>.git` with `git init
+--bare --template=` in a folder made without `recursive`, so of two requests
+for one name exactly one wins (409 for the other), and a failed init removes
+the folder. `<name>` and `<name>.git` both count as taken, and names the
+web app's own paths use (`api`, `assets`, the files in `public/`) are
+refused. `GET /api/settings` returns `writeAccess`; the home page then has a
+New repository form, and a repository without branches shows the commands
+to push to it instead of a 404. Every `/api` request that is not a read goes
+through `writeRefusal` (`server/lib/write-guard.ts`) before its body is
+parsed: 403 without `WRITE_ACCESS`, 403 `cross_site` when `Sec-Fetch-Site`
+(or, without it, `Origin` against `Host`) says another site sent it, and 415
+for a body that is not JSON. Differences: `defaultBranch` was not planned,
+and reserved names were not either. Clients that send neither header are let
+through, since they are not browsers. Still open: the form was not tried in
+a browser against the production build, only through component tests.

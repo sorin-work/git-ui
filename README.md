@@ -12,7 +12,8 @@ get:
 - blame, compare, code search, contributor insights and a language breakdown
 - branches (with how far ahead/behind the default branch they are) and tags
 - raw files and zip/tar.gz downloads of any ref
-- `git clone` and `git fetch` over HTTP, and `git push` when you allow it
+- `git clone` and `git fetch` over HTTP, and `git push` when you allow it,
+  with new repositories created from the home page
 - dark mode and a layout that works on phones
 
 It only writes to your repositories when you turn writing on
@@ -95,6 +96,10 @@ update the branch a clone has checked out. A repository's own
 `receive.denyNonFastForwards` and `receive.denyDeletes` still apply. git
 asks for the password like any HTTPS remote; a credential helper can keep
 it. Without HTTPS in front of git-ui the password travels in clear text.
+
+With writing on, the home page has a **New repository** button. It creates
+an empty bare repository `REPOS_DIR/<name>.git` (no sample hooks), and the
+repository's page then shows how to push to it.
 
 ## Configuration
 

@@ -1,8 +1,9 @@
 # API reference
 
-Every endpoint is a `GET` under `/api` and returns JSON unless noted. Nothing
-in the JSON API changes a repository. git's own HTTP protocol, for clone,
-fetch and push, is served next to it (see the end of this page).
+Every endpoint is a `GET` under `/api` and returns JSON unless noted. The
+few that change something are listed under [Writes](#writes) and need
+`WRITE_ACCESS=true`. git's own HTTP protocol, for clone, fetch and push, is
+served next to the API (see the end of this page).
 
 ## Conventions
 
@@ -24,24 +25,29 @@ fetch and push, is served next to it (see the end of this page).
 - Dates are ISO 8601 strings as git prints them (with the author's offset).
 - Errors look like `{ "error": { "code": "not_found", "message": "…" } }`:
 
-  | Status | `code`              | When                                                         |
-  | ------ | ------------------- | ------------------------------------------------------------ |
-  | 400    | `validation_error`  | A query parameter is missing or invalid                      |
-  | 400    | `bad_request`       | Unsafe ref or path, or a folder where a file is needed       |
-  | 401    | `unauthorized`      | Basic auth is enabled and credentials are missing            |
-  | 404    | `not_found`         | Unknown repository, ref, file or folder                      |
-  | 409    | `ambiguous`         | An abbreviated sha matches more than one commit              |
-  | 413    | `too_large`         | git's output is larger than the server buffers               |
-  | 422    | `unsafe_tree`       | An archive of this tree would unpack outside its folder      |
-  | 429    | `too_many_attempts` | Ten wrong passwords from this address; see `Retry-After`     |
-  | 503    | `busy`              | Too much git work at once; retry after `Retry-After` seconds |
-  | 504    | `timeout`           | git took longer than 15 seconds                              |
+  | Status | `code`                   | When                                                         |
+  | ------ | ------------------------ | ------------------------------------------------------------ |
+  | 400    | `validation_error`       | A query parameter is missing or invalid                      |
+  | 400    | `bad_request`            | Unsafe ref or path, or a folder where a file is needed       |
+  | 401    | `unauthorized`           | Basic auth is enabled and credentials are missing            |
+  | 403    | `forbidden`              | A write while writing is off (`WRITE_ACCESS`)                |
+  | 403    | `cross_site`             | A write sent by a page of another site                       |
+  | 404    | `not_found`              | Unknown repository, ref, file or folder                      |
+  | 409    | `ambiguous`              | An abbreviated sha matches more than one commit              |
+  | 409    | `conflict`               | The name is taken                                            |
+  | 413    | `too_large`              | git's output is larger than the server buffers               |
+  | 415    | `unsupported_media_type` | A write whose body is not JSON                               |
+  | 422    | `unsafe_tree`            | An archive of this tree would unpack outside its folder      |
+  | 429    | `too_many_attempts`      | Ten wrong passwords from this address; see `Retry-After`     |
+  | 503    | `busy`                   | Too much git work at once; retry after `Retry-After` seconds |
+  | 504    | `timeout`                | git took longer than 15 seconds                              |
 
 ## Endpoints
 
 | Path                            | Query                                                    | Returns                                                        |
 | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- |
 | `/api/health`                   |                                                          | `{ status }`, never needs auth                                 |
+| `/api/settings`                 |                                                          | `{ writeAccess }`                                              |
 | `/api/repos`                    |                                                          | `{ repos: RepoSummary[] }`                                     |
 | `/api/repos/:repo`              |                                                          | `{ repo }` with `branches` and `tags` counts                   |
 | `/api/repos/:repo/tree`         | `ref`, `path`                                            | `{ ref, commit, path, entries }`, folders first                |
@@ -101,6 +107,31 @@ before anything is sent: a path with a `..`, `.` or empty component or a
 an absolute path or out of the archive. If reading the repository fails
 after the download has started, the connection is closed before the archive
 is complete.
+
+## Writes
+
+Requests that change something are refused with 403 `forbidden` unless the
+server runs with `WRITE_ACCESS=true`. Because a browser sends the basic auth
+credentials with any request to the site, even one another site's page
+makes, a write must also:
+
+- come from git-ui's own pages: when the browser sends `Sec-Fetch-Site` it
+  must be `same-origin` (or `none`), otherwise an `Origin` header must match
+  `Host`. Scripts and tools that send neither are accepted (they still need
+  the login). Otherwise 403 `cross_site`.
+- send its body as `Content-Type: application/json`, or get 415.
+
+| Method | Path         | Body                                     | Returns                     |
+| ------ | ------------ | ---------------------------------------- | --------------------------- |
+| `POST` | `/api/repos` | `name`, `description?`, `defaultBranch?` | 201 `{ repo: RepoSummary }` |
+
+**New repositories** are created empty and bare, as `REPOS_DIR/<name>.git`.
+`name` follows the rules for repository names (letters, digits, `.`, `_`,
+`-`, not starting with `.`) without a `.git` ending, and may not be one the
+web app uses itself (`api`, `assets`, …); 400 otherwise. A name is taken (409
+`conflict`) when a folder `<name>` or `<name>.git` exists. The description
+becomes one line in the `description` file; `defaultBranch` is `main`
+unless given.
 
 ## git over HTTP
 

@@ -10,6 +10,9 @@
   run no hooks, check every object, are limited to `PUSH_MAX_MB`, and never
   move a branch a clone has checked out. Clones, fetches and pushes have
   their own limits (`TRANSFER_MAX_CONCURRENT`, `TRANSFER_TIMEOUT_MS`)
+- With writing on, a New repository button on the home page creates an empty
+  bare repository, and an empty repository's page shows how to push to it.
+  `GET /api/settings` says whether writing is on
 
 - The cache of git results is limited by size as well (`CACHE_MAX_MB`,
   256 MB by default), so a few large diffs can no longer use gigabytes
@@ -41,6 +44,10 @@
   `.mailmap` is read from `HEAD` for every repository, never from a checkout
 
 ### Security
+
+- Requests to the API that change something are only accepted as JSON from
+  git-ui's own pages (`Sec-Fetch-Site` or `Origin`), so another site cannot
+  make a logged-in browser send them
 
 - Ten wrong passwords from one address within five minutes lock it out
   (429); `TRUST_PROXY` makes that work behind a reverse proxy
