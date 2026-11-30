@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { getLanguages, getLatestCommits, getTree } from '../api';
+import EmptyRepo from '../components/EmptyRepo.vue';
 import FileTree from '../components/FileTree.vue';
 import LanguageBar from '../components/LanguageBar.vue';
 import PathBreadcrumbs from '../components/PathBreadcrumbs.vue';
@@ -12,14 +13,17 @@ import { findReadme } from '../lib/markdown';
 import { joinPathParam } from '../lib/paths';
 
 const route = useRoute();
-const { name: repo, currentRef } = useRepo();
+const { name: repo, info, currentRef } = useRepo();
 
 const path = computed(() => joinPathParam(route.params.path as string | string[] | undefined));
 const explicitRef = computed(() => route.params.ref as string | undefined);
 
+/** No branches at all: nothing to show but how to push the first commit. */
+const isEmpty = computed(() => !explicitRef.value && info.value?.branches === 0);
+
 const tree = useAsync(
-  () => getTree(repo.value, explicitRef.value, path.value),
-  () => [repo.value, explicitRef.value, path.value],
+  async () => (isEmpty.value ? undefined : getTree(repo.value, explicitRef.value, path.value)),
+  () => [repo.value, explicitRef.value, path.value, isEmpty.value],
 );
 
 // Last commits come from a slower request, so the listing shows first.
@@ -43,7 +47,10 @@ const readme = computed(() => (tree.data.value ? findReadme(tree.data.value.entr
   <div class="code-view">
     <PathBreadcrumbs v-if="path" :repo="repo" :git-ref="currentRef" :path="path" />
 
-    <div v-if="tree.error.value" class="alert alert--error">{{ tree.error.value.message }}</div>
+    <EmptyRepo v-if="isEmpty" :repo="repo" :branch="info?.defaultBranch ?? null" />
+    <div v-else-if="tree.error.value" class="alert alert--error">
+      {{ tree.error.value.message }}
+    </div>
     <p v-else-if="tree.loading.value && !tree.data.value" class="muted">Loading…</p>
 
     <template v-if="tree.data.value">

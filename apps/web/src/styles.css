@@ -1375,6 +1375,68 @@ mark {
   text-decoration: none;
 }
 
+/* Writing: new repositories */
+
+.button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.button--primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.new-repo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.new-repo h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field > span {
+  font-weight: 600;
+}
+
+.new-repo__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.empty-repo pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  margin: 8px 0 16px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  text-align: left;
+}
+
 /* Clone URL */
 
 .clone-menu {

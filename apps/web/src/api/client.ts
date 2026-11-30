@@ -24,9 +24,26 @@ export function toQuery(params: Query = {}): string {
 }
 
 export async function get<T>(path: string, query?: Query): Promise<T> {
-  const res = await fetch(`/api${path}${toQuery(query)}`, {
-    headers: { Accept: 'application/json' },
+  return request<T>(`/api${path}${toQuery(query)}`, { headers: { Accept: 'application/json' } });
+}
+
+/**
+ * A request that changes something. Bodies go as JSON: the server takes
+ * nothing else for writes, so other sites cannot submit them as forms.
+ */
+export function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  return request<T>(`/api${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+async function request<T>(url: string, init: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     throw new ApiError(

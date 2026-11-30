@@ -1,4 +1,4 @@
-import { get, repoPath, toQuery } from './client';
+import { get, repoPath, send, toQuery } from './client';
 import type {
   Blame,
   CommitBrief,
@@ -12,12 +12,24 @@ import type {
   Repo,
   RepoSummary,
   SearchResult,
+  Settings,
   Tag,
   Tree,
 } from './types';
 
 export * from './types';
 export { ApiError } from './client';
+
+export function getSettings(): Promise<Settings> {
+  return get<Settings>('/settings');
+}
+
+export async function createRepo(input: {
+  name: string;
+  description?: string;
+}): Promise<RepoSummary> {
+  return (await send<{ repo: RepoSummary }>('POST', '/repos', input)).repo;
+}
 
 export async function listRepos(): Promise<RepoSummary[]> {
   return (await get<{ repos: RepoSummary[] }>('/repos')).repos;

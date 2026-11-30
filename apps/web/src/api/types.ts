@@ -7,6 +7,11 @@ export interface CommitBrief {
   date: string;
 }
 
+/** What the server allows; writes need WRITE_ACCESS. */
+export interface Settings {
+  writeAccess: boolean;
+}
+
 export interface RepoSummary {
   name: string;
   description: string | null;
