@@ -33,6 +33,21 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Who git-ui writes as (tags, reflogs). Default: AUTH_USERNAME. */
+  WRITE_NAME: optional(
+    z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[^<>\n]+$/, 'no <, > or line breaks'),
+  ),
+  WRITE_EMAIL: optional(
+    z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[^<>\s]+$/, 'no <, > or spaces'),
+  ),
   /** The largest push git accepts, in megabytes (receive.maxInputSize). */
   PUSH_MAX_MB: z.coerce.number().int().min(1).default(1024),
   /** Clones, fetches and pushes running at once, and how long one may take. */
@@ -62,6 +77,8 @@ export interface Config {
   archives: { maxConcurrent: number; timeoutMs: number };
   /** Whether pushes (and other writes) are allowed. Only ever true with `auth`. */
   writeAccess: boolean;
+  /** The tagger of annotated tags and committer of reflog entries. */
+  identity: { name: string; email: string };
   transfers: { maxConcurrent: number; timeoutMs: number; pushMaxBytes: number };
   auth: { username: string; password: string } | null;
   trustProxy: TrustProxy;
@@ -109,6 +126,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cacheMaxMb: e.CACHE_MAX_MB,
     archives: { maxConcurrent: e.ARCHIVE_MAX_CONCURRENT, timeoutMs: e.ARCHIVE_TIMEOUT_MS },
     writeAccess: e.WRITE_ACCESS,
+    identity: {
+      name: e.WRITE_NAME ?? (e.AUTH_USERNAME?.replace(/[<>\n]/g, '') || 'git-ui'),
+      email: e.WRITE_EMAIL ?? `${(e.AUTH_USERNAME ?? 'git-ui').replace(/[<>\s]/g, '')}@localhost`,
+    },
     transfers: {
       maxConcurrent: e.TRANSFER_MAX_CONCURRENT,
       timeoutMs: e.TRANSFER_TIMEOUT_MS,
