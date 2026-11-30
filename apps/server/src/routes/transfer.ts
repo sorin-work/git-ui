@@ -107,7 +107,10 @@ export async function transferRoutes(
       if (!reply.raw.writableFinished) output.destroy();
     });
     void exited.then(({ code, stderr }) => {
-      if (code !== 0 && code !== null) {
+      if (code === null) {
+        // Killed: the client left or the time limit passed (logged above).
+        request.log.info({ repo: repo.name, service }, 'transfer stopped');
+      } else if (code !== 0) {
         request.log.warn({ repo: repo.name, service, code, stderr }, 'git transfer failed');
       } else if (service === 'receive-pack' && !options.advertise) {
         request.log.info({ repo: repo.name }, 'push received');
