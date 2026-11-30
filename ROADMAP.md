@@ -88,40 +88,16 @@ still open), and the README, the docs and the CHANGELOG (under an
 | 37  | Login through a reverse proxy               | Maybe   | auth        | S    | 5          |
 | 38  | Cloning and pushing over HTTP               | Shipped | write       | M    | 1, 4       |
 | 39  | New repositories from the web               | Shipped | write       | S    | 38         |
-| 40  | Branches and tags from the web              | Next    | write       | M    | 39         |
+| 40  | Branches and tags from the web              | Shipped | write       | M    | 39         |
 | 41  | Editing files in the browser                | Later   | write       | M    | 40         |
 | 42  | Merging branches from the web               | Maybe   | write       | M    | 40         |
 | 43  | A read-only login next to the writing one   | Maybe   | auth        | S    | 38         |
 
 ## Next
 
-Items 38 to 40 make git-ui write to repositories, so it can stand in for a
-small git server: clone and push over HTTP and create a repository to push
-to (both shipped), and manage branches and tags from the browser. Writing is off unless
-`WRITE_ACCESS=true`, which needs a login. Everything from item 1 still
-applies, because the repositories are no more trusted for being written
-to: no hooks, no programs from config, no checkout into the empty work tree.
-Items 41 to 43 build on them later, or maybe.
-
-### 40. Branches and tags from the web
-
-- Create a branch from any branch, tag or commit, delete a branch, create a
-  lightweight or annotated tag, delete a tag: `POST` and `DELETE` on
-  `/api/repos/:repo/branches` and `/tags`, with buttons on those pages and a
-  confirmation before deleting.
-- Every change is one `update-ref` with the old value: the zero sha when
-  creating, the sha the page showed when deleting. Someone else's push in
-  between is a 409, never a lost commit. `-m "git-ui: ..."` for the reflog.
-- New names pass `git check-ref-format` and the stricter `isSafeRef`. A name
-  that clashes with an existing one (`a` against `a/b`) is a 409.
-- Never delete the default branch or a branch checked out in a worktree
-  (`%(worktreepath)`), the same rule as pushes.
-- Annotated tags need a tagger: `WRITE_NAME` and `WRITE_EMAIL`, defaulting
-  to `AUTH_USERNAME` and `<user>@localhost`.
-- Every write is logged at info with repository, ref, old and new sha.
-- Tests: route tests for each operation, a stale sha, name clashes, the
-  protected branches, and a component test for the form.
-- Depends on item 39 (its guard for writes from the browser).
+Items 38 to 40, which made git-ui write to repositories, have shipped (see
+the end of this file). Writing is off unless `WRITE_ACCESS=true`, which
+needs a login. Items 41 to 43 build on them. The next picks come from Later.
 
 ## Later
 
@@ -855,3 +831,24 @@ for a body that is not JSON. Differences: `defaultBranch` was not planned,
 and reserved names were not either. Clients that send neither header are let
 through, since they are not browsers. Still open: the form was not tried in
 a browser against the production build, only through component tests.
+
+### 40. Branches and tags from the web
+
+`POST` and `DELETE` on `/api/repos/:repo/branches` and `/tags`
+(`server/git/write-refs.ts`), with New branch and New tag forms and Delete
+buttons (after a confirmation) on those pages. Creating is one `update-ref`
+with an empty old value; a tag with a message is made by `git tag
+--annotate` with `tag.gpgSign` and `tag.forceSignAnnotated` pinned off. Names
+pass `check-ref-format` and `isSafeRef` and may not be `HEAD`, a full ref
+name or a full sha; existing names and clashes (`a` against `a/b`) are 409.
+A delete takes `name` and `sha` in the query, reads the exact ref (not the
+refs below it, which `for-each-ref` also lists), answers 409 `stale` unless
+it still points to that commit (a tag's peeled commit), refuses the default
+branch and branches with a `%(worktreepath)` (409 `protected`), and deletes
+with `update-ref -d` and the object it read. `WRITE_NAME` and `WRITE_EMAIL`
+default to the login name and `<name>@localhost`, with `<`, `>` and spaces
+taken out. Every change is logged at info with repository, ref and sha.
+Differences: deletes use the query string, not a path parameter, because
+branch names have slashes; the repository header's counts reload after a
+change. Still open: the pages were checked through the dev server's API
+and component tests, not clicked through in a browser.

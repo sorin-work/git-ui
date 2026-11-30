@@ -35,6 +35,8 @@ served next to the API (see the end of this page).
   | 404    | `not_found`              | Unknown repository, ref, file or folder                      |
   | 409    | `ambiguous`              | An abbreviated sha matches more than one commit              |
   | 409    | `conflict`               | The name is taken                                            |
+  | 409    | `stale`                  | The branch or tag moved since the page showed it             |
+  | 409    | `protected`              | The default branch, or one checked out in a work tree        |
   | 413    | `too_large`              | git's output is larger than the server buffers               |
   | 415    | `unsupported_media_type` | A write whose body is not JSON                               |
   | 422    | `unsafe_tree`            | An archive of this tree would unpack outside its folder      |
@@ -121,9 +123,13 @@ makes, a write must also:
   the login). Otherwise 403 `cross_site`.
 - send its body as `Content-Type: application/json`, or get 415.
 
-| Method | Path         | Body                                     | Returns                     |
-| ------ | ------------ | ---------------------------------------- | --------------------------- |
-| `POST` | `/api/repos` | `name`, `description?`, `defaultBranch?` | 201 `{ repo: RepoSummary }` |
+| Method   | Path                                   | Body                                     | Returns                                 |
+| -------- | -------------------------------------- | ---------------------------------------- | --------------------------------------- |
+| `POST`   | `/api/repos`                           | `name`, `description?`, `defaultBranch?` | 201 `{ repo: RepoSummary }`             |
+| `POST`   | `/api/repos/:repo/branches`            | `name`, `from?`                          | 201 `{ branch: { name, sha } }`         |
+| `DELETE` | `/api/repos/:repo/branches?name=&sha=` |                                          | 204                                     |
+| `POST`   | `/api/repos/:repo/tags`                | `name`, `target?`, `message?`            | 201 `{ tag: { name, sha, annotated } }` |
+| `DELETE` | `/api/repos/:repo/tags?name=&sha=`     |                                          | 204                                     |
 
 **New repositories** are created empty and bare, as `REPOS_DIR/<name>.git`.
 `name` follows the rules for repository names (letters, digits, `.`, `_`,
@@ -132,6 +138,17 @@ web app uses itself (`api`, `assets`, …); 400 otherwise. A name is taken (409
 `conflict`) when a folder `<name>` or `<name>.git` exists. The description
 becomes one line in the `description` file; `defaultBranch` is `main`
 unless given.
+
+**Branches and tags.** `from` and `target` take a ref like everywhere else
+and default to the default branch. New names must pass `git
+check-ref-format` and the API's ref rules, and may not be `HEAD`, start with
+`refs/` or be a full sha (400). An existing name, or one that clashes with
+one (`a` against `a/b`), is 409 `conflict`; nothing is ever moved. A tag
+with a non-empty `message` is annotated, never signed, with `WRITE_NAME` and
+`WRITE_EMAIL` as the tagger. A delete names the commit the page showed in
+`sha` (for a tag, the commit it points to) and is 409 `stale` when the ref
+points elsewhere by then. The default branch and branches checked out in a
+work tree are 409 `protected`.
 
 ## git over HTTP
 

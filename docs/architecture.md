@@ -184,6 +184,17 @@ then `git init --bare --template=`, which copies nothing from the host's
 templates. A failed init removes the folder again. The registry lists
 `REPOS_DIR` on every request, so the repository shows up at once.
 
+Branches and tags (`src/git/write-refs.ts`) change with one `update-ref`
+that names the value it replaces: the empty string when creating, so an
+existing ref is never moved, and the object the ref held when deleting,
+after checking that it still points to the commit the page showed. A push
+in between makes git refuse, which becomes a 409. Annotated tags are made
+by `git tag` with `tag.gpgSign` and `tag.forceSignAnnotated` pinned off.
+Deleting the default branch, or a branch with a `%(worktreepath)` (checked
+out in a clone or any of its worktrees), is refused, for the same reason
+`receive-pack` refuses to move it. Branch and tag lists are never cached, so
+changes show at once.
+
 Refs and paths from the query string are validated before they reach git
 (`src/git/validate.ts`). Refs may only use letters, digits and `._/@+-`, and
 may not start with `-` or contain `..` or `@{`; paths may not contain `.` or

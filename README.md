@@ -13,7 +13,7 @@ get:
 - branches (with how far ahead/behind the default branch they are) and tags
 - raw files and zip/tar.gz downloads of any ref
 - `git clone` and `git fetch` over HTTP, and `git push` when you allow it,
-  with new repositories created from the home page
+  with new repositories, branches and tags created from the browser
 - dark mode and a layout that works on phones
 
 It only writes to your repositories when you turn writing on
@@ -99,31 +99,37 @@ it. Without HTTPS in front of git-ui the password travels in clear text.
 
 With writing on, the home page has a **New repository** button. It creates
 an empty bare repository `REPOS_DIR/<name>.git` (no sample hooks), and the
-repository's page then shows how to push to it.
+repository's page then shows how to push to it. The branches and tags
+pages get buttons to create and delete them; a delete only goes ahead while
+the branch or tag still points where the page showed it, and the default
+branch and branches checked out in a clone are never deleted. Annotated tags
+and reflog entries are written as `WRITE_NAME <WRITE_EMAIL>`.
 
 ## Configuration
 
 The server reads these environment variables (or `apps/server/.env`):
 
-| Variable                  | Default        | Description                                                                     |
-| ------------------------- | -------------- | ------------------------------------------------------------------------------- |
-| `REPOS_DIR`               | `./repos`      | Folder whose subdirectories are the repositories to serve                       |
-| `PORT`                    | `4100`         | API port                                                                        |
-| `HOST`                    | `0.0.0.0`      | Interface to listen on                                                          |
-| `LOG_LEVEL`               | `info`         | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                  |
-| `SEED_DEMO`               | `false`        | Create demo repositories on start when `REPOS_DIR` has none                     |
-| `AUTH_USERNAME`           |                | With `AUTH_PASSWORD`, require HTTP basic auth (not for `/api/health`)           |
-| `AUTH_PASSWORD`           |                | At least 8 characters; set both or neither                                      |
-| `TRUST_PROXY`             |                | Believe `X-Forwarded-For` from a proxy: a hop count (`1`), addresses, or `true` |
-| `GIT_MAX_PROCESSES`       | twice the CPUs | git processes running at once; more wait in line                                |
-| `GIT_QUEUE_TIMEOUT_MS`    | `10000`        | How long a request waits for a git process before a 503                         |
-| `CACHE_MAX_MB`            | `256`          | Roughly how much memory cached git results may use                              |
-| `ARCHIVE_MAX_CONCURRENT`  | `2`            | zip and tar.gz downloads running at once                                        |
-| `ARCHIVE_TIMEOUT_MS`      | `600000`       | A download still running after this is stopped                                  |
-| `WRITE_ACCESS`            | `false`        | Allow `git push`; needs `AUTH_USERNAME` and `AUTH_PASSWORD`                     |
-| `PUSH_MAX_MB`             | `1024`         | The largest push accepted                                                       |
-| `TRANSFER_MAX_CONCURRENT` | `4`            | Clones, fetches and pushes running at once                                      |
-| `TRANSFER_TIMEOUT_MS`     | `600000`       | A clone, fetch or push still running after this is stopped                      |
+| Variable                  | Default            | Description                                                                     |
+| ------------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| `REPOS_DIR`               | `./repos`          | Folder whose subdirectories are the repositories to serve                       |
+| `PORT`                    | `4100`             | API port                                                                        |
+| `HOST`                    | `0.0.0.0`          | Interface to listen on                                                          |
+| `LOG_LEVEL`               | `info`             | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                  |
+| `SEED_DEMO`               | `false`            | Create demo repositories on start when `REPOS_DIR` has none                     |
+| `AUTH_USERNAME`           |                    | With `AUTH_PASSWORD`, require HTTP basic auth (not for `/api/health`)           |
+| `AUTH_PASSWORD`           |                    | At least 8 characters; set both or neither                                      |
+| `TRUST_PROXY`             |                    | Believe `X-Forwarded-For` from a proxy: a hop count (`1`), addresses, or `true` |
+| `GIT_MAX_PROCESSES`       | twice the CPUs     | git processes running at once; more wait in line                                |
+| `GIT_QUEUE_TIMEOUT_MS`    | `10000`            | How long a request waits for a git process before a 503                         |
+| `CACHE_MAX_MB`            | `256`              | Roughly how much memory cached git results may use                              |
+| `ARCHIVE_MAX_CONCURRENT`  | `2`                | zip and tar.gz downloads running at once                                        |
+| `ARCHIVE_TIMEOUT_MS`      | `600000`           | A download still running after this is stopped                                  |
+| `WRITE_ACCESS`            | `false`            | Allow `git push`; needs `AUTH_USERNAME` and `AUTH_PASSWORD`                     |
+| `PUSH_MAX_MB`             | `1024`             | The largest push accepted                                                       |
+| `WRITE_NAME`              | `AUTH_USERNAME`    | Who git-ui writes as: tagger of annotated tags                                  |
+| `WRITE_EMAIL`             | `<user>@localhost` | The email that goes with `WRITE_NAME`                                           |
+| `TRANSFER_MAX_CONCURRENT` | `4`                | Clones, fetches and pushes running at once                                      |
+| `TRANSFER_TIMEOUT_MS`     | `600000`           | A clone, fetch or push still running after this is stopped                      |
 
 With a login, ten wrong passwords from one address within five minutes lock
 that address out (429) until the five minutes have passed. Behind a reverse
