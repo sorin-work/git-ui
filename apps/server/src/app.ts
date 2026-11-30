@@ -6,6 +6,7 @@ import { configureCache } from './lib/cache.js';
 import { requestContext } from './lib/request-context.js';
 import { basicAuth } from './lib/basic-auth.js';
 import { errorHandler } from './lib/error-handler.js';
+import { writeRefusal } from './lib/write-guard.js';
 import { archiveRoutes } from './routes/archive.js';
 import { blameRoutes } from './routes/blame.js';
 import { blobRoutes } from './routes/blob.js';
@@ -51,6 +52,13 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   app.setErrorHandler(errorHandler);
   if (config.auth) app.addHook('onRequest', basicAuth(config.auth.username, config.auth.password));
+  // Anything under /api that is not a read: only with WRITE_ACCESS, only
+  // from git-ui's own pages, and only as JSON (lib/write-guard.ts). Runs
+  // before the body is parsed.
+  app.addHook('onRequest', async (request) => {
+    const refusal = writeRefusal(request, config.writeAccess);
+    if (refusal) throw refusal;
+  });
   // JSON is never to be sniffed into something else, and with a login no
   // shared cache may keep an answer meant for the logged-in user.
   app.addHook('onSend', async (_request, reply) => {
@@ -64,6 +72,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   });
 
   app.get('/api/health', async () => ({ status: 'ok' }));
+  // What the web app may offer: write buttons only when writing is on.
+  app.get('/api/settings', async () => ({ writeAccess: config.writeAccess }));
 
   const registry = new RepoRegistry(config.reposDir, ({ dir, reason }) =>
     app.log.warn({ dir, reason }, 'repository left out'),
