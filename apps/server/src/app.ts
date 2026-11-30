@@ -15,6 +15,7 @@ import { insightsRoutes } from './routes/insights.js';
 import { refRoutes } from './routes/refs.js';
 import { repoRoutes } from './routes/repos.js';
 import { searchRoutes } from './routes/search.js';
+import { transferRoutes } from './routes/transfer.js';
 import { treeRoutes } from './routes/tree.js';
 
 export async function buildApp(config: Config): Promise<FastifyInstance> {
@@ -80,6 +81,12 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     prefix: '/api',
     registry,
     limits: { ...config.archives, queueTimeoutMs: config.git.queueTimeoutMs },
+  });
+  // Clone, fetch and push at /<name>.git, outside /api.
+  await app.register(transferRoutes, {
+    registry,
+    writeAccess: config.writeAccess,
+    limits: { ...config.transfers, queueTimeoutMs: config.git.queueTimeoutMs },
   });
 
   return app;

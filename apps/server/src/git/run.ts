@@ -321,13 +321,15 @@ export function gitBuffer(
 }
 
 /**
- * Starts git with stdin and stdout as pipes, for `cat-file --batch`. The
- * caller reads stdout, writes stdin and checks the exit code itself.
+ * Starts git with stdin and stdout as pipes, for `cat-file --batch` and the
+ * pack transfers. The caller reads stdout, writes stdin and checks the exit
+ * code itself.
  */
 export function gitProcess(
   target: string | GitTarget,
   args: readonly string[],
+  env: Record<string, string> = {},
 ): ChildProcessWithoutNullStreams {
-  const call = invocation(target, args);
+  const call = invocation(target, args, env);
   return spawn('git', call.args, { cwd: call.cwd, env: call.env, windowsHide: true });
 }
