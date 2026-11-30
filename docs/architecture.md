@@ -166,6 +166,24 @@ so a page elsewhere could POST to `git-receive-pack`. Only the exact
 will not send to another origin without a CORS preflight, and the server
 answers none.
 
+### Writes from the web app
+
+Requests under `/api` that are not `GET`, `HEAD` or `OPTIONS` go through
+`writeRefusal` (`src/lib/write-guard.ts`) in an `onRequest` hook, after
+basic auth and before the body is parsed. They are refused unless
+`WRITE_ACCESS` is on, the browser says the request comes from the same
+origin (`Sec-Fetch-Site`, or `Origin` against `Host` for browsers without
+it), and a body is JSON. Basic auth alone would not do: a browser sends the
+credentials with any request to the site, including a form another site
+submits, and JSON from another origin needs a CORS preflight the server
+never answers.
+
+New repositories (`src/git/create.ts`) are made with `mkdir` without
+`recursive`, so only one of two requests for the same name gets the folder,
+then `git init --bare --template=`, which copies nothing from the host's
+templates. A failed init removes the folder again. The registry lists
+`REPOS_DIR` on every request, so the repository shows up at once.
+
 Refs and paths from the query string are validated before they reach git
 (`src/git/validate.ts`). Refs may only use letters, digits and `._/@+-`, and
 may not start with `-` or contain `..` or `@{`; paths may not contain `.` or
