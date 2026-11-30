@@ -13,6 +13,10 @@
 - With writing on, a New repository button on the home page creates an empty
   bare repository, and an empty repository's page shows how to push to it.
   `GET /api/settings` says whether writing is on
+- With writing on, the branches and tags pages create and delete branches
+  and tags. Deletes check that the ref did not move, and never touch the
+  default branch or a checked-out one. `WRITE_NAME` and `WRITE_EMAIL` set
+  the tagger of annotated tags
 
 - The cache of git results is limited by size as well (`CACHE_MAX_MB`,
   256 MB by default), so a few large diffs can no longer use gigabytes

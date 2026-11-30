@@ -82,7 +82,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await app.register(treeRoutes, { prefix: '/api', registry });
   await app.register(blobRoutes, { prefix: '/api', registry });
   await app.register(commitRoutes, { prefix: '/api', registry });
-  await app.register(refRoutes, { prefix: '/api', registry });
+  await app.register(refRoutes, { prefix: '/api', registry, identity: config.identity });
   await app.register(blameRoutes, { prefix: '/api', registry });
   await app.register(compareRoutes, { prefix: '/api', registry });
   await app.register(searchRoutes, { prefix: '/api', registry });

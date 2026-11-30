@@ -25,7 +25,12 @@ const currentRef = computed(
   () => (route.params.ref as string | undefined) ?? repoInfo.data.value?.defaultBranch ?? 'HEAD',
 );
 
-provide(REPO_KEY, { name: computed(() => props.repo), info: repoInfo.data, currentRef });
+provide(REPO_KEY, {
+  name: computed(() => props.repo),
+  info: repoInfo.data,
+  currentRef,
+  reload: repoInfo.reload,
+});
 
 const tabs = computed(() => [
   {

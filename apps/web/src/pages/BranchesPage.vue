@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { listBranches } from '../api';
+import { deleteRef, listBranches, type Branch } from '../api';
+import NewRefForm from '../components/NewRefForm.vue';
 import { useAsync } from '../composables/useAsync';
 import { useRepo } from '../composables/useRepo';
+import { useSettings } from '../composables/useSettings';
 import { commitUrl, treeUrl } from '../lib/paths';
 import { relativeTime } from '../lib/time';
 
-const { name: repo } = useRepo();
+const { name: repo, reload: reloadRepo } = useRepo();
+const settings = useSettings();
 const result = useAsync(
   () => listBranches(repo.value),
   () => repo.value,
@@ -21,20 +24,64 @@ const branches = computed(() => {
   );
 });
 
+const creating = ref(false);
+const actionError = ref<string | null>(null);
+
+async function changed() {
+  creating.value = false;
+  await Promise.all([result.reload(), reloadRepo()]);
+}
+
+async function remove(branch: Branch) {
+  if (
+    !window.confirm(
+      `Delete the branch “${branch.name}”? Its commits stay reachable only from other branches and tags.`,
+    )
+  )
+    return;
+  actionError.value = null;
+  try {
+    await deleteRef(repo.value, 'branch', branch.name, branch.sha);
+    await changed();
+  } catch (err) {
+    actionError.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
 /** Width of the ahead/behind bars relative to the most diverged branch. */
 const scale = computed(() => Math.max(1, ...branches.value.flatMap((b) => [b.ahead, b.behind])));
 </script>
 
 <template>
   <div class="branches-view">
-    <input
-      v-model="filter"
-      class="input search-input"
-      type="search"
-      placeholder="Filter branches…"
-      aria-label="Filter branches"
+    <div class="ref-toolbar">
+      <input
+        v-model="filter"
+        class="input search-input"
+        type="search"
+        placeholder="Filter branches…"
+        aria-label="Filter branches"
+      />
+      <button
+        v-if="settings.writeAccess && !creating"
+        class="button button--primary"
+        type="button"
+        @click="creating = true"
+      >
+        New branch
+      </button>
+    </div>
+
+    <NewRefForm
+      v-if="creating"
+      :repo="repo"
+      kind="branch"
+      :from="result.data.value?.defaultBranch ?? null"
+      @created="changed"
+      @cancel="creating = false"
     />
 
+    <div v-if="actionError" class="alert alert--error" role="alert">{{ actionError }}</div>
     <div v-if="result.error.value" class="alert alert--error">{{ result.error.value.message }}</div>
 
     <ul v-if="branches.length" class="panel ref-list">
@@ -75,6 +122,15 @@ const scale = computed(() => Math.max(1, ...branches.value.flatMap((b) => [b.ahe
         >
           Compare
         </RouterLink>
+        <button
+          v-if="settings.writeAccess && !branch.isDefault"
+          class="button button--small button--danger"
+          type="button"
+          :aria-label="`Delete branch ${branch.name}`"
+          @click="remove(branch)"
+        >
+          Delete
+        </button>
       </li>
     </ul>
     <p v-else-if="result.data.value" class="muted">No branches match.</p>

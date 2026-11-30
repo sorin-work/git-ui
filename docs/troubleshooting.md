@@ -165,6 +165,11 @@ pushed objects is malformed; git-ui checks every object it receives.
 "pack exceeds maximum allowed size" means the push is larger than
 `PUSH_MAX_MB`.
 
+## "changed in the meantime" (409) when deleting a branch or tag
+
+Someone pushed to it after the page was loaded. Reload the page, check the
+new commit, and delete again if you still mean to.
+
 ## Hooks do not run after a push
 
 That is deliberate: git-ui never runs programs from a repository, hooks

@@ -1046,10 +1046,6 @@ pre {
 
 /* Branches and tags */
 
-.branches-view .search-input {
-  margin-bottom: 12px;
-}
-
 .ref-list {
   margin: 0;
   padding: 0;
@@ -1435,6 +1431,55 @@ mark {
   border-radius: 6px;
   background: var(--surface-muted);
   text-align: left;
+}
+
+/* Writing: branches and tags */
+
+.ref-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.button--danger {
+  color: var(--del-text);
+}
+
+.button--danger:hover {
+  border-color: var(--del-text);
+  background: var(--del-bg);
+}
+
+.new-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.new-ref h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.new-ref__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.new-ref__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.textarea {
+  height: auto;
+  padding: 8px 10px;
+  font: inherit;
+  resize: vertical;
 }
 
 /* Clone URL */
