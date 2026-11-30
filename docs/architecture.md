@@ -7,7 +7,7 @@ on disk when it is requested.
 
 ```
 browser ──► web (Vue SPA, served by Vite in dev or nginx in docker)
-               │  /api/*
+               │  /api/*, and /<name>.git/* for git clients
                ▼
             server (Fastify) ──► git (child process, no shell) ──► REPOS_DIR/*
 ```
@@ -122,6 +122,49 @@ All git access goes through `src/git/run.ts`:
   ahead and behind for every branch in one `for-each-ref` walk
   (`%(ahead-behind:...)`) when git is 2.41 or newer, and with one `rev-list`
   per branch before that.
+
+### Cloning and pushing
+
+`src/routes/transfer.ts` serves git's smart HTTP protocol at
+`/<name>.git/info/refs`, `git-upload-pack` and `git-receive-pack`. Rather
+than `git http-backend`, a CGI whose environment and headers would have to
+be translated both ways, it runs `git upload-pack` or `git receive-pack`
+with `--stateless-rpc` (and `--advertise-refs` for `info/refs`) on the
+checked git directory, through the same `invocation()` as every other call:
+pinned config, empty environment, empty work tree. `src/git/transfer.ts`
+streams the request body (gunzipped when git compressed it) into git and
+git's output back, writing the `# service=` header that v0 and v1 clients
+expect. The `Git-Protocol` header becomes `GIT_PROTOCOL` when it holds only
+`key=value` pairs.
+
+Fetching only reads and is always on. Pushing needs `WRITE_ACCESS`, which
+the config refuses without a login. `receive-pack` gets more pinned config
+on top of `PINNED_CONFIG`, whose `core.hooksPath=/dev/null` already keeps
+every hook from running:
+
+- `receive.fsckObjects=true`, so malformed objects and `.gitmodules` tricks
+  aimed at later clones are refused;
+- `receive.denyCurrentBranch=refuse` and `receive.denyDeleteCurrent=refuse`:
+  a repository's own `updateInstead` would check pushed files out into its
+  work tree, running the smudge filters its attributes name;
+- `receive.maxInputSize` from `PUSH_MAX_MB`.
+
+A repository's settings that only refuse more (`denyNonFastForwards`,
+`denyDeletes`, `hideRefs`) still apply, and so does `receive.autogc`, which
+starts a detached `git gc --auto` after a push and keeps the number of loose
+objects under the limit of the repository check above.
+
+Transfers stream for as long as they take, so like downloads they have
+their own limit (`TRANSFER_MAX_CONCURRENT`, `TRANSFER_TIMEOUT_MS`) rather
+than holding git slots, and git is killed when the client goes away. If git
+fails before writing anything the request gets a JSON error; once it has
+written, its own report goes to the client and the response ends.
+
+Basic auth credentials are sent by a browser with any request to the site,
+so a page elsewhere could POST to `git-receive-pack`. Only the exact
+`application/x-git-receive-pack-request` type is accepted, which a browser
+will not send to another origin without a CORS preflight, and the server
+answers none.
 
 Refs and paths from the query string are validated before they reach git
 (`src/git/validate.ts`). Refs may only use letters, digits and `._/@+-`, and

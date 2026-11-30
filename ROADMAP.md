@@ -86,7 +86,7 @@ still open), and the README, the docs and the CHANGELOG (under an
 | 35  | Notebooks and CSV files                     | Maybe   | files       | M    | -          |
 | 36  | Several users and per-repository access     | Maybe   | auth        | L    | 9          |
 | 37  | Login through a reverse proxy               | Maybe   | auth        | S    | 5          |
-| 38  | Cloning and pushing over HTTP               | Next    | write       | M    | 1, 4       |
+| 38  | Cloning and pushing over HTTP               | Shipped | write       | M    | 1, 4       |
 | 39  | New repositories from the web               | Next    | write       | S    | 38         |
 | 40  | Branches and tags from the web              | Next    | write       | M    | 39         |
 | 41  | Editing files in the browser                | Later   | write       | M    | 40         |
@@ -96,59 +96,12 @@ still open), and the README, the docs and the CHANGELOG (under an
 ## Next
 
 Items 38 to 40 make git-ui write to repositories, so it can stand in for a
-small git server: clone and push over HTTP, create a repository to push to,
-and manage branches and tags from the browser. Writing is off unless
+small git server: clone and push over HTTP (shipped), create a repository to
+push to, and manage branches and tags from the browser. Writing is off unless
 `WRITE_ACCESS=true`, which needs a login. Everything from item 1 still
 applies, because the repositories are no more trusted for being written
 to: no hooks, no programs from config, no checkout into the empty work tree.
 Items 41 to 43 build on them later, or maybe.
-
-### 38. Cloning and pushing over HTTP
-
-git-ui only shows repositories. Pushing needs ssh access to the machine,
-and there is nothing to clone from either (item 24).
-
-- git's smart HTTP protocol at `/<name>.git` (`info/refs`,
-  `git-upload-pack`, `git-receive-pack`), by running `upload-pack` and
-  `receive-pack --stateless-rpc` directly rather than `git http-backend`, a
-  CGI whose environment and headers we would translate both ways. Protocol
-  v2 through the `Git-Protocol` header, and gzipped request bodies (git
-  compresses large fetch requests) are unpacked.
-- Fetching (clone, pull) only reads, so it works whenever the app does,
-  behind the same login. Everything it can return is already on the pages.
-- `WRITE_ACCESS=true` allows pushing, and the writing items after this one.
-  The server refuses to start with it but without `AUTH_USERNAME` and
-  `AUTH_PASSWORD`: an anonymous push is never what anyone wants. Without it
-  `receive-pack` answers 403 and git prints that.
-- Pinned for `receive-pack`, on top of item 1: hooks stay off
-  (`core.hooksPath=/dev/null` already covers `pre-receive`, `update`,
-  `post-receive` and `proc-receive`), `receive.fsckObjects=true`,
-  `receive.denyCurrentBranch=refuse` and `receive.denyDeleteCurrent=refuse`
-  (`updateInstead` would check files out into the empty work tree every git
-  call shares), and `receive.maxInputSize` from `PUSH_MAX_MB`. A repository's
-  settings that only refuse more (`receive.denyNonFastForwards`,
-  `receive.denyDeletes`, `receive.hideRefs`) are kept.
-- Transfers stream for as long as they take, so they get their own limit
-  like downloads (`TRANSFER_MAX_CONCURRENT`, `TRANSFER_TIMEOUT_MS`) and stop
-  with the client.
-- The repository page shows the HTTP clone URL, built in the browser from
-  the page's own address, never from the request's `Host`.
-- nginx proxies the three paths with request buffering off and no body
-  limit of its own; the Vite dev server proxies them too.
-- Tricky: a browser that has the basic auth credentials sends them with any
-  request, so a page elsewhere could POST a pack to `git-receive-pack` as
-  `text/plain`. Only the exact `application/x-git-*-request` types are
-  accepted, which a browser cannot send to another site without a CORS
-  preflight, and that fails.
-- Tricky: the server needs write access to `REPOS_DIR`, and new objects
-  belong to its user. Item 30's read-only mount only works with writing off.
-- Tricky: `receive.autogc` runs `git gc --auto` after a push, detached. Keep
-  git's default: it is what keeps loose objects under item 2's walk limit.
-- Tests: real `git clone`, `fetch` and `push` against the app listening on
-  a free port: push with and without `WRITE_ACCESS`, a wrong password, a
-  hook that must not run, a checked-out branch, `denyNonFastForwards`, a
-  large (gzipped) fetch and a `text/plain` POST.
-- Depends on items 1 and 4.
 
 ### 39. New repositories from the web
 
@@ -482,8 +435,9 @@ Submodules show in the file tree with their commit and nothing else.
 
 ### 24. Clone URLs
 
-git-ui does not serve the git protocol, and the repository page does not say
-where to clone from.
+Since item 38 the repository page shows the HTTP clone URL, taken from the
+page's own address. Servers that also offer ssh, or sit behind a different
+public address, want to list their own URLs.
 
 - `CLONE_URLS`: one or more base URLs (`ssh://git@host/srv/git/`,
   `https://git.example.com/`). The repository page shows
@@ -876,3 +830,33 @@ a `sizeOf` passed by each loader; one walk is cheap next to the git call
 that produced the value, and no call site can forget it. The estimate is
 not exact and does not count V8's own overhead, so the real memory use
 can be somewhat higher than the budget.
+
+### 38. Cloning and pushing over HTTP
+
+git's smart HTTP protocol is served at `/<name>.git` (`info/refs`,
+`git-upload-pack`, `git-receive-pack`) by running `upload-pack` and
+`receive-pack --stateless-rpc` on the checked git directory through the
+usual `invocation()` (`server/git/transfer.ts`, `server/routes/transfer.ts`),
+with protocol v2 from a `Git-Protocol` header that holds only `key=value`
+pairs and gzipped bodies unpacked. Fetching is always on; pushing needs
+`WRITE_ACCESS=true`, which the config refuses without a login, and
+`receive-pack` runs with `receive.fsckObjects=true`,
+`receive.denyCurrentBranch=refuse`, `receive.denyDeleteCurrent=refuse` and
+`receive.maxInputSize` from `PUSH_MAX_MB` on top of item 1's pins. POST
+bodies must have exactly git's request type (415 otherwise). Transfers have
+their own semaphore and time limit (`TRANSFER_MAX_CONCURRENT`,
+`TRANSFER_TIMEOUT_MS`); git is killed when the client leaves, a failure
+before git wrote anything is a JSON error, and after that git's own report
+reaches the client. The repository page has a Clone button with the URL
+built from `location.origin`; nginx and the Vite dev server proxy the three
+paths, nginx with request buffering off and no body limit. Differences:
+`updateInstead` turned out to update the repository's real work tree (not
+the empty one) and run its smudge filters, so the pin matters more than
+written. Tests clone, fetch (v0 and v2) and push with the git CLI against
+the app on a free port, including hooks in the hooks folder and through
+`core.hooksPath`, a malformed commit, a checked-out branch whose repository
+says `updateInstead`, `denyNonFastForwards` and an empty bare repository;
+each pin was checked to fail its test when removed. Still open: the push is
+logged without the refs it changed (that needs parsing the request's
+commands), and `receive.fsck.skipList` in a repository's config can name any
+file on the host, like `include.path`.

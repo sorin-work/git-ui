@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A fast, read-only web interface for browsing local git repositories.",
+  "description": "A fast web interface for browsing local git repositories, with clone and push over HTTP.",
   "license": "MIT",
   "workspaces": [
     "apps/*"

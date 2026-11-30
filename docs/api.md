@@ -1,7 +1,8 @@
 # API reference
 
 Every endpoint is a `GET` under `/api` and returns JSON unless noted. Nothing
-in the API changes a repository.
+in the JSON API changes a repository. git's own HTTP protocol, for clone,
+fetch and push, is served next to it (see the end of this page).
 
 ## Conventions
 
@@ -100,3 +101,31 @@ before anything is sent: a path with a `..`, `.` or empty component or a
 an absolute path or out of the archive. If reading the repository fails
 after the download has started, the connection is closed before the archive
 is complete.
+
+## git over HTTP
+
+git's smart HTTP protocol is served at `/<repo>.git`, outside `/api`, for
+`git clone`, `fetch`, `pull` and `push`. It is the same protocol GitHub and
+`git http-backend` speak; protocol v2 is used when the client asks for it.
+
+| Method | Path                                             | What                                   |
+| ------ | ------------------------------------------------ | -------------------------------------- |
+| `GET`  | `/<repo>.git/info/refs?service=git-upload-pack`  | The refs, at the start of every fetch  |
+| `POST` | `/<repo>.git/git-upload-pack`                    | A fetch: what the client wants and has |
+| `GET`  | `/<repo>.git/info/refs?service=git-receive-pack` | The refs, at the start of every push   |
+| `POST` | `/<repo>.git/git-receive-pack`                   | A push: the ref updates and their pack |
+
+- The same login as the rest of the app applies; git asks for it after the
+  first 401.
+- Both `receive-pack` requests answer 403 unless the server runs with
+  `WRITE_ACCESS=true`. `info/refs` without `service` (git's old "dumb"
+  protocol) is 403 too.
+- `POST` bodies must have exactly the `application/x-git-…-request` type
+  git sends (415 otherwise), and may be gzipped.
+- At most `TRANSFER_MAX_CONCURRENT` requests run at once (others wait up to
+  `GIT_QUEUE_TIMEOUT_MS`, then 503), each for at most
+  `TRANSFER_TIMEOUT_MS`.
+- A push that git refuses (a checked-out branch, a non-fast-forward the
+  repository forbids, an object that fails `fsck`, more than `PUSH_MAX_MB`)
+  is still a 200: git's report in the body says which refs were rejected
+  and why, and `git push` prints it.

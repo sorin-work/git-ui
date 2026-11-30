@@ -4,6 +4,13 @@
 
 ### Added
 
+- `git clone` and `git fetch` over HTTP at `http://<host>/<name>.git`, with
+  the same login, and a Clone button on the repository page
+- `git push` over HTTP with `WRITE_ACCESS=true`, which needs a login. Pushes
+  run no hooks, check every object, are limited to `PUSH_MAX_MB`, and never
+  move a branch a clone has checked out. Clones, fetches and pushes have
+  their own limits (`TRANSFER_MAX_CONCURRENT`, `TRANSFER_TIMEOUT_MS`)
+
 - The cache of git results is limited by size as well (`CACHE_MAX_MB`,
   256 MB by default), so a few large diffs can no longer use gigabytes
 

@@ -142,3 +142,30 @@ git config --global --add safe.directory /path/to/repo
 The branches page and the branch selector show the 200 branches with the
 most recent commits. Older branches still work: open
 `/<repo>/tree/<branch>` directly and every page will use that branch.
+
+## `git push` fails with 403
+
+Pushing is off unless the server runs with `WRITE_ACCESS=true` (and a
+login). Cloning and fetching work without it.
+
+## "branch is currently checked out"
+
+The repository is a clone with a work tree, and you pushed to the branch it
+has checked out (in its main folder or any `git worktree`). git-ui never
+updates a work tree, so it refuses like git does by default, whatever the
+repository's `receive.denyCurrentBranch` says. Push to another branch, or
+serve a bare repository (`git clone --bare`).
+
+## A push fails with "unpacker error" or "fsck error"
+
+"unable to create temporary object directory" or "Permission denied" means
+the server's user cannot write to the repository: with docker that is uid
+1000, and `REPOS_PATH` must be writable by it. "fsck error" means one of the
+pushed objects is malformed; git-ui checks every object it receives.
+"pack exceeds maximum allowed size" means the push is larger than
+`PUSH_MAX_MB`.
+
+## Hooks do not run after a push
+
+That is deliberate: git-ui never runs programs from a repository, hooks
+included.
