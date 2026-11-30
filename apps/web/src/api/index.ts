@@ -131,3 +131,33 @@ export function listBranches(repo: string) {
 export async function listTags(repo: string): Promise<Tag[]> {
   return (await get<{ tags: Tag[] }>(`${repoPath(repo)}/tags`)).tags;
 }
+
+/** A new branch at `from` (a branch, tag or commit; the default branch when left out). */
+export function createBranch(repo: string, input: { name: string; from?: string }) {
+  return send<{ branch: { name: string; sha: string } }>(
+    'POST',
+    `${repoPath(repo)}/branches`,
+    input,
+  );
+}
+
+/** A new tag; with a message it is annotated. */
+export function createTag(
+  repo: string,
+  input: { name: string; target?: string; message?: string },
+) {
+  return send<{ tag: { name: string; sha: string; annotated: boolean } }>(
+    'POST',
+    `${repoPath(repo)}/tags`,
+    input,
+  );
+}
+
+/**
+ * Deletes a branch or tag if it still points to `sha`, the commit the page
+ * showed; the server answers 409 when it moved in the meantime.
+ */
+export async function deleteRef(repo: string, type: 'branch' | 'tag', name: string, sha: string) {
+  const path = type === 'branch' ? 'branches' : 'tags';
+  await send<null>('DELETE', `${repoPath(repo)}/${path}${toQuery({ name, sha })}`);
+}

@@ -6,6 +6,8 @@ export interface RepoContext {
   info: Ref<Repo | undefined>;
   /** Branch, tag or sha currently being browsed. */
   currentRef: ComputedRef<string>;
+  /** Loads `info` again, e.g. after a branch was created. */
+  reload: () => Promise<void>;
 }
 
 export const REPO_KEY: InjectionKey<RepoContext> = Symbol('repo');
