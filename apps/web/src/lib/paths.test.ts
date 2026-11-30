@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blobUrl,
+  cloneUrl,
   commitsUrl,
   encodePath,
   formatBytes,
@@ -35,6 +36,13 @@ describe('paths', () => {
 });
 
 describe('repository links', () => {
+  it('builds the clone URL from the page origin', () => {
+    expect(cloneUrl('http://localhost:8090', 'demo')).toBe('http://localhost:8090/demo.git');
+    expect(cloneUrl('https://git.example.com/', 'my.repo')).toBe(
+      'https://git.example.com/my.repo.git',
+    );
+  });
+
   it('keeps branch names with slashes in one path segment', () => {
     expect(treeUrl('notes', 'feature/login')).toBe('/notes/tree/feature%2Flogin');
     expect(commitsUrl('notes', 'release/2.0', 'src/a b.ts')).toBe(

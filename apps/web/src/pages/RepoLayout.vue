@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { getRepo } from '../api';
+import CloneMenu from '../components/CloneMenu.vue';
 import DownloadMenu from '../components/DownloadMenu.vue';
 import FileFinder from '../components/FileFinder.vue';
 import RefSelector from '../components/RefSelector.vue';
@@ -123,6 +124,7 @@ function selectRef(name: string) {
       >
         Go to file <kbd>t</kbd>
       </button>
+      <CloneMenu v-if="isCodeView" :repo="repo" />
       <DownloadMenu v-if="isCodeView" :repo="repo" :git-ref="currentRef" />
     </div>
 

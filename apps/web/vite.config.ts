@@ -10,6 +10,11 @@ export default defineConfig({
         target: process.env.API_URL ?? 'http://localhost:4100',
         changeOrigin: true,
       },
+      // git clone, fetch and push at /<name>.git/...
+      '^/[^/]+\\.git/(info/refs|git-upload-pack|git-receive-pack)': {
+        target: process.env.API_URL ?? 'http://localhost:4100',
+        changeOrigin: true,
+      },
     },
   },
 });
